@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blox-fox AI — Чат</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f1115;
+      color: #e6e8ec;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      padding: 16px 20px;
+      background: #161920;
+      border-bottom: 1px solid #262a34;
+      font-weight: 600;
+      font-size: 18px;
+      color: #4ade80;
+    }
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      max-width: 80%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .user {
+      align-self: flex-end;
+      background: #2563eb;
+      color: #fff;
+    }
+    .ai {
+      align-self: flex-start;
+      background: #1c2029;
+      border: 1px solid #2a2f3c;
+    }
+    .error {
+      align-self: center;
+      background: #451a1a;
+      color: #fca5a5;
+      font-size: 14px;
+    }
+    form {
+      display: flex;
+      gap: 10px;
+      padding: 16px 20px;
+      background: #161920;
+      border-top: 1px solid #262a34;
+    }
+    input {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid #2e3442;
+      background: #0f1115;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus {
+      border-color: #4ade80;
+    }
+    button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 10px;
+      background: #4ade80;
+      color: #0f1115;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+
+  <header>Blox-fox AI</header>
+
+  <div id="chat">
+    <div class="msg ai">Привет! Я Blox-fox AI. Чем помочь?</div>
+  </div>
+
+  <form id="chat-form">
+    <input type="text" id="user-input" placeholder="Напишите сообщение..." autocomplete="off" required>
+    <button type="submit" id="send-btn">Отправить</button>
+  </form>
+
+  <script>
+    const chatBox = document.getElementById('chat');
+    const form = document.getElementById('chat-form');
+    const input = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+
+    // История диалога и системная роль
+    const messagesHistory = [
+      {
+        role: 'system',
+        content: 'Тебя зовут Blox-fox AI. Ты встроен в Fask Launch. Отвечай четко, дружелюбно и по делу. Никогда не называй себя Qwen, Alibaba, ChatGPT или другими именами — ты только Blox-fox AI.'
+      }
+    ];
+
+    function addMessage(text, type) {
+      const div = document.createElement('div');
+      div.className = `msg ${type}`;
+      div.textContent = text;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return div;
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+
+      addMessage(text, 'user');
+      messagesHistory.push({ role: 'user', content: text });
+      input.value = '';
+      input.disabled = true;
+      sendBtn.disabled = true;
+
+      const loadingMsg = addMessage('Думаю...', 'ai');
+
+      try {
+        // 1. Загружаем ключ и модель из secret.json
+        const secretRes = await fetch('./secret.json');
+        if (!secretRes.ok) throw new Error('Не удалось прочитать secret.json. Запустите проект через локальный сервер.');
+        const config = await secretRes.json();
+
+        // 2. Отправляем запрос в Nordrouter
+        const response = await fetch(config.base_url, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${config.api_key}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: config.model,
+            messages: messagesHistory
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error?.message || `Ошибка API: ${response.status}`);
+        }
+
+        const reply = data.choices[0].message.content;
+        loadingMsg.textContent = reply;
+        messagesHistory.push({ role: 'assistant', content: reply });
+
+      } catch (err) {
+        loadingMsg.remove();
+        addMessage(`Ошибка: ${err.message}`, 'error');
+      } finally {
+        input.disabled = false;
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+
+</body>
+</html>
