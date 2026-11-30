@@ -18,9 +18,18 @@
       padding: 16px 20px;
       background: #161920;
       border-bottom: 1px solid #262a34;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .title {
       font-weight: 600;
       font-size: 18px;
       color: #4ade80;
+    }
+    .limits-info {
+      font-size: 13px;
+      color: #9ca3af;
     }
     #chat {
       flex: 1;
@@ -54,12 +63,20 @@
       color: #fca5a5;
       font-size: 14px;
     }
+    .input-area {
+      padding: 12px 20px 16px;
+      background: #161920;
+      border-top: 1px solid #262a34;
+    }
+    .char-counter {
+      text-align: right;
+      font-size: 12px;
+      color: #6b7280;
+      margin-bottom: 6px;
+    }
     form {
       display: flex;
       gap: 10px;
-      padding: 16px 20px;
-      background: #161920;
-      border-top: 1px solid #262a34;
     }
     input {
       flex: 1;
@@ -73,6 +90,9 @@
     }
     input:focus {
       border-color: #4ade80;
+    }
+    input:disabled {
+      opacity: 0.5;
     }
     button {
       padding: 12px 20px;
@@ -91,24 +111,63 @@
 </head>
 <body>
 
-  <header>Blox-fox AI</header>
+  <header>
+    <div class="title">Blox-fox AI</div>
+    <div class="limits-info" id="req-counter">Запросов: 0 / 100</div>
+  </header>
 
   <div id="chat">
     <div class="msg ai">Привет! Я Blox-fox AI. Чем помочь?</div>
   </div>
 
-  <form id="chat-form">
-    <input type="text" id="user-input" placeholder="Напишите сообщение..." autocomplete="off" required>
-    <button type="submit" id="send-btn">Отправить</button>
-  </form>
+  <div class="input-area">
+    <div class="char-counter" id="char-counter">0 / 300</div>
+    <form id="chat-form">
+      <input type="text" id="user-input" maxlength="300" placeholder="Напишите сообщение (макс. 300 символов)..." autocomplete="off" required>
+      <button type="submit" id="send-btn">Отправить</button>
+    </form>
+  </div>
 
   <script>
+    const MAX_REQUESTS = 100;
+    const MAX_CHARS = 300;
+    const STORAGE_KEY = 'bloxfox_used_requests';
+
     const chatBox = document.getElementById('chat');
     const form = document.getElementById('chat-form');
     const input = document.getElementById('user-input');
     const sendBtn = document.getElementById('send-btn');
+    const reqCounter = document.getElementById('req-counter');
+    const charCounter = document.getElementById('char-counter');
 
-    // История диалога и системная роль
+    // Получаем текущее количество запросов из localStorage
+    function getUsedRequests() {
+      return parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+    }
+
+    // Обновляем счетчик на экране и проверяем лимит
+    function updateLimitsUI() {
+      const used = getUsedRequests();
+      reqCounter.textContent = `Запросов: ${used} / ${MAX_REQUESTS}`;
+
+      if (used >= MAX_REQUESTS) {
+        input.disabled = true;
+        sendBtn.disabled = true;
+        input.placeholder = 'Лимит в 100 запросов исчерпан';
+        reqCounter.style.color = '#fca5a5';
+      }
+    }
+
+    // Счетчик символов при вводе
+    input.addEventListener('input', () => {
+      const len = input.value.length;
+      charCounter.textContent = `${len} / ${MAX_CHARS}`;
+      charCounter.style.color = len >= MAX_CHARS ? '#fca5a5' : '#6b7280';
+    });
+
+    // Инициализация при загрузке страницы
+    updateLimitsUI();
+
     const messagesHistory = [
       {
         role: 'system',
@@ -127,24 +186,34 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const text = input.value.trim();
+
+      // Проверка лимита запросов
+      const currentUsed = getUsedRequests();
+      if (currentUsed >= MAX_REQUESTS) {
+        addMessage('Достигнут лимит в 100 запросов.', 'error');
+        updateLimitsUI();
+        return;
+      }
+
+      // Жесткая обрезка текста до 300 символов на случай обхода атрибута maxlength
+      const text = input.value.trim().slice(0, MAX_CHARS);
       if (!text) return;
 
       addMessage(text, 'user');
       messagesHistory.push({ role: 'user', content: text });
+      
       input.value = '';
+      charCounter.textContent = `0 / ${MAX_CHARS}`;
       input.disabled = true;
       sendBtn.disabled = true;
 
       const loadingMsg = addMessage('Думаю...', 'ai');
 
       try {
-        // 1. Загружаем ключ и модель из secret.json
         const secretRes = await fetch('./secret.json');
-        if (!secretRes.ok) throw new Error('Не удалось прочитать secret.json. Запустите проект через локальный сервер.');
+        if (!secretRes.ok) throw new Error('Не удалось прочитать secret.json. Запустите через локальный сервер.');
         const config = await secretRes.json();
 
-        // 2. Отправляем запрос в Nordrouter
         const response = await fetch(config.base_url, {
           method: 'POST',
           headers: {
@@ -163,17 +232,25 @@
           throw new Error(data.error?.message || `Ошибка API: ${response.status}`);
         }
 
+        // Увеличиваем счетчик в localStorage только после успешного ответа
+        localStorage.setItem(STORAGE_KEY, (currentUsed + 1).toString());
+
         const reply = data.choices[0].message.content;
         loadingMsg.textContent = reply;
         messagesHistory.push({ role: 'assistant', content: reply });
 
       } catch (err) {
         loadingMsg.remove();
+        // Откатываем сообщение из истории, если запрос не прошел
+        messagesHistory.pop();
         addMessage(`Ошибка: ${err.message}`, 'error');
       } finally {
-        input.disabled = false;
-        sendBtn.disabled = false;
-        input.focus();
+        if (getUsedRequests() < MAX_REQUESTS) {
+          input.disabled = false;
+          sendBtn.disabled = false;
+          input.focus();
+        }
+        updateLimitsUI();
       }
     });
   </script>
