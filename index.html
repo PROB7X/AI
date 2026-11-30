@@ -140,12 +140,12 @@
     const reqCounter = document.getElementById('req-counter');
     const charCounter = document.getElementById('char-counter');
 
-    // Получаем текущее количество запросов из localStorage
+    let messagesHistory = [];
+
     function getUsedRequests() {
       return parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
     }
 
-    // Обновляем счетчик на экране и проверяем лимит
     function updateLimitsUI() {
       const used = getUsedRequests();
       reqCounter.textContent = `Запросов: ${used} / ${MAX_REQUESTS}`;
@@ -158,22 +158,13 @@
       }
     }
 
-    // Счетчик символов при вводе
     input.addEventListener('input', () => {
       const len = input.value.length;
       charCounter.textContent = `${len} / ${MAX_CHARS}`;
       charCounter.style.color = len >= MAX_CHARS ? '#fca5a5' : '#6b7280';
     });
 
-    // Инициализация при загрузке страницы
     updateLimitsUI();
-
-    const messagesHistory = [
-      {
-        role: 'system',
-        content: 'Тебя зовут Blox-fox AI. Ты встроен в Fask Launch. Отвечай четко, дружелюбно и по делу. Никогда не называй себя Qwen, Alibaba, ChatGPT или другими именами — ты только Blox-fox AI.'
-      }
-    ];
 
     function addMessage(text, type) {
       const div = document.createElement('div');
@@ -187,7 +178,6 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
 
-      // Проверка лимита запросов
       const currentUsed = getUsedRequests();
       if (currentUsed >= MAX_REQUESTS) {
         addMessage('Достигнут лимит в 100 запросов.', 'error');
@@ -195,13 +185,10 @@
         return;
       }
 
-      // Жесткая обрезка текста до 300 символов на случай обхода атрибута maxlength
       const text = input.value.trim().slice(0, MAX_CHARS);
       if (!text) return;
 
       addMessage(text, 'user');
-      messagesHistory.push({ role: 'user', content: text });
-      
       input.value = '';
       charCounter.textContent = `0 / ${MAX_CHARS}`;
       input.disabled = true;
@@ -213,6 +200,13 @@
         const secretRes = await fetch('./secret.json');
         if (!secretRes.ok) throw new Error('Не удалось прочитать secret.json. Запустите через локальный сервер.');
         const config = await secretRes.json();
+
+        // При первом сообщении добавляем системный промпт из secret.json
+        if (messagesHistory.length === 0 && config.system_prompt) {
+          messagesHistory.push({ role: 'system', content: config.system_prompt });
+        }
+
+        messagesHistory.push({ role: 'user', content: text });
 
         const response = await fetch(config.base_url, {
           method: 'POST',
@@ -232,7 +226,6 @@
           throw new Error(data.error?.message || `Ошибка API: ${response.status}`);
         }
 
-        // Увеличиваем счетчик в localStorage только после успешного ответа
         localStorage.setItem(STORAGE_KEY, (currentUsed + 1).toString());
 
         const reply = data.choices[0].message.content;
@@ -241,7 +234,6 @@
 
       } catch (err) {
         loadingMsg.remove();
-        // Откатываем сообщение из истории, если запрос не прошел
         messagesHistory.pop();
         addMessage(`Ошибка: ${err.message}`, 'error');
       } finally {
