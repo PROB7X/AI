@@ -1,180 +1,49 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Blox-fox AI — Чат</title>
   <style>
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0f1115;
-      color: #e6e8ec;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      overflow: hidden;
-    }
-    header {
-      padding: 16px 20px;
-      background: #161920;
-      border-bottom: 1px solid #262a34;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .title {
-      font-weight: 600;
-      font-size: 18px;
-      color: #4ade80;
-    }
-    .limits-info {
-      font-size: 13px;
-      color: #9ca3af;
-    }
-    #chat {
-      flex: 1;
-      overflow-y: auto;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .msg {
-      max-width: 80%;
-      padding: 12px 16px;
-      border-radius: 12px;
-      line-height: 1.5;
-      white-space: pre-wrap;
-      word-wrap: break-word;
-    }
-    .user {
-      align-self: flex-end;
-      background: #2563eb;
-      color: #fff;
-    }
-    .ai {
-      align-self: flex-start;
-      background: #1c2029;
-      border: 1px solid #2a2f3c;
-    }
-    .error {
-      align-self: center;
-      background: #451a1a;
-      color: #fca5a5;
-      font-size: 14px;
-      max-width: 90%;
-    }
-    .input-area {
-      padding: 12px 20px 16px;
-      background: #161920;
-      border-top: 1px solid #262a34;
-    }
-    .char-counter {
-      text-align: right;
-      font-size: 12px;
-      color: #6b7280;
-      margin-bottom: 6px;
-    }
-    form {
-      display: flex;
-      gap: 10px;
-    }
-    input {
-      flex: 1;
-      padding: 12px 16px;
-      border-radius: 10px;
-      border: 1px solid #2e3442;
-      background: #0f1115;
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-    }
-    input:focus {
-      border-color: #4ade80;
-    }
-    input:disabled {
-      opacity: 0.5;
-    }
-    button.send-btn {
-      padding: 12px 20px;
-      border: none;
-      border-radius: 10px;
-      background: #4ade80;
-      color: #0f1115;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.send-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-    #fs-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 17, 21, 0.92);
-      backdrop-filter: blur(6px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 9999;
-      padding: 20px;
-    }
-    #fs-overlay.hidden {
-      display: none;
-    }
-    .fs-modal {
-      position: relative;
-      background: #161920;
-      border: 1px solid #2a2f3c;
-      border-radius: 16px;
-      padding: 32px 24px 24px;
-      max-width: 340px;
-      width: 100%;
-      text-align: center;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-    }
-    .fs-close {
-      position: absolute;
-      top: 10px;
-      right: 12px;
-      background: transparent;
-      border: none;
-      color: #9ca3af;
-      font-size: 22px;
-      line-height: 1;
-      cursor: pointer;
-      padding: 4px 8px;
-    }
-    .fs-modal h2 {
-      margin: 0 0 10px;
-      font-size: 19px;
-      color: #fff;
-    }
-    .fs-modal p {
-      margin: 0 0 20px;
-      font-size: 14px;
-      color: #9ca3af;
-      line-height: 1.4;
-    }
-    .fs-btn {
-      width: 100%;
-      padding: 14px;
-      border: none;
-      border-radius: 10px;
-      background: #4ade80;
-      color: #0f1115;
-      font-size: 16px;
-      font-weight: 700;
-      cursor: pointer;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: #111317; color: #e4e6eb; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+    
+    /* Оверлей полного экрана */
+    #fs-overlay { position: fixed; inset: 0; background: rgba(11, 13, 17, 0.94); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    #fs-overlay.hidden { display: none; }
+    .fs-card { position: relative; background: #1c1f26; border: 1px solid #2d323e; border-radius: 16px; padding: 28px 22px; max-width: 340px; width: 100%; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.5); }
+    .fs-close { position: absolute; top: 12px; right: 14px; background: none; border: none; color: #8b92a5; font-size: 20px; cursor: pointer; padding: 4px; }
+    .fs-card h2 { font-size: 19px; margin-bottom: 10px; color: #ffffff; }
+    .fs-card p { font-size: 14px; color: #a0a8b8; line-height: 1.45; margin-bottom: 20px; }
+    .fs-btn { background: #22c55e; color: #052e16; font-weight: 600; border: none; border-radius: 10px; padding: 12px 20px; font-size: 15px; width: 100%; cursor: pointer; }
+
+    /* Шапка */
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #16191f; border-bottom: 1px solid #242832; flex-shrink: 0; }
+    .title { font-size: 17px; font-weight: 700; color: #4ade80; }
+    .limits-info { font-size: 13px; color: #9ca3af; }
+
+    /* Окно чата */
+    #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .msg { max-width: 82%; padding: 11px 14px; border-radius: 14px; font-size: 15px; line-height: 1.45; word-wrap: break-word; white-space: pre-wrap; }
+    .msg.ai { background: #1e222b; color: #f3f4f6; align-self: flex-start; border-bottom-left-radius: 4px; }
+    .msg.user { background: #1d4ed8; color: #ffffff; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .msg.error { background: #3f1d1d; color: #fca5a5; border: 1px solid #7f1d1d; align-self: center; font-size: 13px; max-width: 92%; }
+
+    /* Поле ввода */
+    .input-area { padding: 10px 14px 14px; background: #16191f; border-top: 1px solid #242832; flex-shrink: 0; }
+    .char-counter { text-align: right; font-size: 11px; color: #6b7280; margin-bottom: 6px; }
+    #chat-form { display: flex; gap: 8px; }
+    #user-input { flex: 1; background: #1e222b; border: 1px solid #2f3542; border-radius: 10px; padding: 12px 14px; color: #ffffff; font-size: 15px; outline: none; }
+    #user-input:focus { border-color: #4ade80; }
+    .send-btn { background: #22c55e; color: #052e16; font-weight: 600; border: none; border-radius: 10px; padding: 0 18px; font-size: 15px; cursor: pointer; }
+    .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   </style>
 </head>
 <body>
 
   <div id="fs-overlay">
-    <div class="fs-modal">
-      <button class="fs-close" id="fs-close-btn" title="Отказаться">✕</button>
+    <div class="fs-card">
+      <button class="fs-close" id="fs-close-btn" aria-label="Закрыть">✕</button>
       <h2>Полный экран</h2>
       <p>Разверните Blox-fox AI на весь экран для удобной работы без рамок браузера.</p>
       <button class="fs-btn" id="fs-enter-btn">На весь экран</button>
@@ -193,18 +62,42 @@
   <div class="input-area">
     <div class="char-counter" id="char-counter">0 / 300</div>
     <form id="chat-form">
-      <input type="text" id="user-input" maxlength="300" placeholder="Напишите сообщение (макс. 300 символов)..." autocomplete="off" required>
+      <input type="text" id="user-input" maxlength="300" placeholder="Напишите сообщение (макс. 300)..." autocomplete="off" required />
       <button type="submit" class="send-btn" id="send-btn">Отправить</button>
     </form>
   </div>
 
   <script>
-    // Вставьте ваш ключ сюда (разбейте на две части, чтобы боты GitHub не заблокировали его)
-    const KEY_PART_1 = 'sk-';
-    const KEY_PART_2 = 'pe6ZbCNRpjaGVuBs6JuF2eLbgc5edj5IEHl8LTdomNhLecyx';
-    const API_KEY = KEY_PART_1 + KEY_PART_2;
+    const MAX_REQUESTS = 100;
+    const MAX_CHARS = 300;
+    const STORAGE_KEY = 'bloxfox_used_requests';
+    const API_URL = 'https://nordrouter.net';
+    const MODEL = 'qwen/qwen3.8-flash';
+    const SYSTEM_PROMPT = 'Тебя зовут Blox-fox AI. Ты встроен в Fask Launch. Отвечай четко, дружелюбно и по делу. На вопрос кто ты — всегда отвечай, что ты Blox-fox AI. Никогда не называй себя Qwen, Alibaba, ChatGPT, Gemini или другими именами.';
 
-    // --- Полноэкранный режим ---
+    let cachedApiKey = '';
+    let chatHistory = [{ role: 'system', content: SYSTEM_PROMPT }];
+
+    // Загрузка ключа из secret.json
+    async function loadApiKey() {
+      if (cachedApiKey) return cachedApiKey;
+      const res = await fetch('./secret.json?t=' + Date.now());
+      if (!res.ok) throw new Error('Не удалось загрузить secret.json (' + res.status + ')');
+      const data = await res.json();
+      
+      let rawKey = '';
+      if (data.p1 && data.p2) {
+        rawKey = String(data.p1) + String(data.p2);
+      } else {
+        rawKey = String(data.api_key || data.key || data.token || data.NORDROUTER_KEY || '');
+      }
+
+      cachedApiKey = rawKey.replace(/[^\x21-\x7E]/g, '').trim();
+      if (!cachedApiKey) throw new Error('Ключ в secret.json пустой или имеет неверный формат');
+      return cachedApiKey;
+    }
+
+    // Полноэкранный режим
     const fsOverlay = document.getElementById('fs-overlay');
     const fsEnterBtn = document.getElementById('fs-enter-btn');
     const fsCloseBtn = document.getElementById('fs-close-btn');
@@ -217,69 +110,52 @@
         } else if (document.documentElement.webkitRequestFullscreen) {
           await document.documentElement.webkitRequestFullscreen();
         }
-      } catch (e) {}
-      fsOverlay.classList.add('hidden');
+        fsOverlay.classList.add('hidden');
+      } catch (e) {
+        fsOverlay.classList.add('hidden');
+      }
     });
 
     fsCloseBtn.addEventListener('click', () => {
       fsDismissed = true;
       fsOverlay.classList.add('hidden');
     });
-
-    function handleFullscreenChange() {
-      const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-      if (!isFullscreen && !fsDismissed) {
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && !fsDismissed) {
         fsOverlay.classList.remove('hidden');
       }
-    }
+    });
 
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
-
-    // --- Чат и лимиты ---
-    const MAX_REQUESTS = 100;
-    const MAX_CHARS = 300;
-    const STORAGE_KEY = 'bloxfox_used_requests';
-
-    const chatBox = document.getElementById('chat');
-    const form = document.getElementById('chat-form');
-    const input = document.getElementById('user-input');
-    const sendBtn = document.getElementById('send-btn');
+    // Счётчики
     const reqCounter = document.getElementById('req-counter');
     const charCounter = document.getElementById('char-counter');
-
-    const messagesHistory = [
-      {
-        role: 'system',
-        content: 'Тебя зовут Blox-fox AI. Ты встроен в Fask Launch. Отвечай четко, дружелюбно и по делу. На вопрос кто ты — всегда отвечай, что ты Blox-fox AI. Никогда не называй себя Qwen, Alibaba, ChatGPT, Gemini или другими именами.'
-      }
-    ];
+    const userInput = document.getElementById('user-input');
+    const chatForm = document.getElementById('chat-form');
+    const sendBtn = document.getElementById('send-btn');
+    const chatBox = document.getElementById('chat');
 
     function getUsedRequests() {
       return parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
     }
 
-    function updateLimitsUI() {
+    function updateReqUI() {
       const used = getUsedRequests();
       reqCounter.textContent = `Запросов: ${used} / ${MAX_REQUESTS}`;
-
       if (used >= MAX_REQUESTS) {
-        input.disabled = true;
+        userInput.disabled = true;
         sendBtn.disabled = true;
-        input.placeholder = 'Лимит в 100 запросов исчерпан';
-        reqCounter.style.color = '#fca5a5';
+        userInput.placeholder = 'Лимит 100 запросов исчерпан';
       }
     }
 
-    input.addEventListener('input', () => {
-      const len = input.value.length;
-      charCounter.textContent = `${len} / ${MAX_CHARS}`;
-      charCounter.style.color = len >= MAX_CHARS ? '#fca5a5' : '#6b7280';
+    userInput.addEventListener('input', () => {
+      if (userInput.value.length > MAX_CHARS) {
+        userInput.value = userInput.value.slice(0, MAX_CHARS);
+      }
+      charCounter.textContent = `${userInput.value.length} / ${MAX_CHARS}`;
     });
 
-    updateLimitsUI();
-
-    function addMessage(text, type) {
+    function appendMessage(text, type) {
       const div = document.createElement('div');
       div.className = `msg ${type}`;
       div.textContent = text;
@@ -288,77 +164,94 @@
       return div;
     }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    // Запрос с автоматическим обходом CORS
+    async function sendChatRequest(apiKey, messages) {
+      const endpoints = [
+        API_URL,
+        'https://eu.org' + API_URL,
+        'https://freeboard.io' + API_URL
+      ];
 
-      const currentUsed = getUsedRequests();
-      if (currentUsed >= MAX_REQUESTS) {
-        addMessage('Достигнут лимит в 100 запросов.', 'error');
-        updateLimitsUI();
-        return;
+      const payload = JSON.stringify({
+        model: MODEL,
+        messages: messages
+      });
+
+      let lastError = null;
+
+      for (const url of endpoints) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + apiKey
+            },
+            body: payload
+          });
+
+          const text = await response.text();
+          let json;
+          try {
+            json = JSON.parse(text);
+          } catch (e) {
+            throw new Error(`Сервер вернул не JSON (статус ${response.status})`);
+          }
+
+          if (!response.ok) {
+            throw new Error(json.error?.message || `Ошибка API: ${response.status}`);
+          }
+
+          if (json.choices && json.choices?.message?.content) {
+            return json.choices.message.content;
+          }
+          throw new Error('Пустой ответ от модели');
+        } catch (err) {
+          lastError = err;
+        }
       }
+      throw lastError || new Error('Не удалось связаться с сервером');
+    }
 
-      const text = input.value.trim().slice(0, MAX_CHARS);
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = userInput.value.trim().slice(0, MAX_CHARS);
       if (!text) return;
 
-      addMessage(text, 'user');
-      messagesHistory.push({ role: 'user', content: text });
+      const used = getUsedRequests();
+      if (used >= MAX_REQUESTS) return;
 
-      input.value = '';
+      appendMessage(text, 'user');
+      userInput.value = '';
       charCounter.textContent = `0 / ${MAX_CHARS}`;
-      input.disabled = true;
+      userInput.disabled = true;
       sendBtn.disabled = true;
 
-      const loadingMsg = addMessage('Думаю...', 'ai');
+      const typingMsg = appendMessage('Думаю...', 'ai');
+      chatHistory.push({ role: 'user', content: text });
 
       try {
-        const targetUrl = 'https://nordrouter.net';
-        const payload = {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${API_KEY}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            model: 'qwen/qwen3.8-flash',
-            messages: messagesHistory
-          })
-        };
+        const apiKey = await loadApiKey();
+        const reply = await sendChatRequest(apiKey, chatHistory);
+        typingMsg.textContent = reply;
+        chatHistory.push({ role: 'assistant', content: reply });
 
-        // Сначала пробуем напрямую, если сработает CORS — пробуем через прокси
-        let response;
-        try {
-          response = await fetch(targetUrl, payload);
-        } catch (err) {
-          response = await fetch('https://corsproxy.io?' + encodeURIComponent(targetUrl), payload);
-        }
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error?.message || `Ошибка API: ${response.status}`);
-        }
-
-        localStorage.setItem(STORAGE_KEY, (currentUsed + 1).toString());
-
-        const reply = data.choices[0].message.content;
-        loadingMsg.textContent = reply;
-        messagesHistory.push({ role: 'assistant', content: reply });
-
+        localStorage.setItem(STORAGE_KEY, String(used + 1));
+        updateReqUI();
       } catch (err) {
-        loadingMsg.remove();
-        messagesHistory.pop();
-        addMessage(`Ошибка: ${err.message}`, 'error');
+        typingMsg.remove();
+        chatHistory.pop();
+        appendMessage('Ошибка: ' + err.message, 'error');
       } finally {
         if (getUsedRequests() < MAX_REQUESTS) {
-          input.disabled = false;
+          userInput.disabled = false;
           sendBtn.disabled = false;
-          input.focus();
+          userInput.focus();
         }
-        updateLimitsUI();
       }
     });
-  </script>
 
+    updateReqUI();
+  </script>
 </body>
 </html>
