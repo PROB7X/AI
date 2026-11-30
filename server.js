@@ -137,9 +137,7 @@ app.post('/api/chat', authMiddleware, async (req, res) => {
                 ]
             })
         });
-        const text = await response.text();
-        let data;
-        try { data = JSON.parse(text); } catch (e) { throw new Error('Ответ API не JSON: ' + text.slice(0, 120)); }
+        const data = await response.json();
         if (!response.ok) throw new Error(data.error?.message || JSON.stringify(data));
 
         const firstChoice = Array.isArray(data.choices) ? data.choices.at(0) : null;
@@ -168,45 +166,38 @@ app.post('/api/chat/delete', authMiddleware, (req, res) => {
     res.json({ chats: req.user.chats });
 });
 
-// Универсальная функция запуска и ожидания задачи /media/generate
-async function runMediaJob(payload) {
+// Запуск задачи в NordRouter Media API (/media/generate -> /media/job/:id)
+async function runMediaJob(model, input) {
     const startRes = await fetch(`${BASE_URL}/media/generate`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ model, input })
     });
-    const startText = await startRes.text();
-    let data;
-    try { data = JSON.parse(startText); } catch (e) { throw new Error('Ответ /media/generate не JSON: ' + startText.slice(0, 150)); }
-    if (!startRes.ok) throw new Error(data.error?.message || data.message || JSON.stringify(data));
+    const data = await startRes.json();
+    if (!startRes.ok) throw new Error(data.error || JSON.stringify(data));
 
-    // Если ссылка вернулась сразу
-    const directUrl = data.url || data.output?.url || data.result?.url || (Array.isArray(data.output) ? data.output.at(0) : null);
-    if (directUrl && typeof directUrl === 'string') return directUrl;
+    if (data.status === 'done' && data.result_url) return data.result_url;
+    if (!data.id) throw new Error('Не получен ID задания: ' + JSON.stringify(data));
 
-    // Если вернулся ID задания — опрашиваем статус до готовности
-    const jobId = data.id || data.job_id || data.task_id;
-    if (!jobId) throw new Error('Не получен ни URL, ни ID задания: ' + startText.slice(0, 180));
-
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 60; i++) {
         await new Promise(r => setTimeout(r, 3000));
-        const checkRes = await fetch(`${BASE_URL}/media/jobs/${jobId}`, {
+        const checkRes = await fetch(`${BASE_URL}/media/job/${data.id}`, {
             headers: { 'Authorization': `Bearer ${API_KEY}` }
         });
         if (!checkRes.ok) continue;
         const job = await checkRes.json();
 
-        const status = (job.status || '').toLowerCase();
-        if (status === 'failed' || status === 'error') {
+        if (job.status === 'failed') {
             throw new Error(job.error || 'Генерация завершилась с ошибкой');
         }
-        const readyUrl = job.url || job.output?.url || job.result?.url || (Array.isArray(job.output) ? job.output.at(0) : null) || (Array.isArray(job.urls) ? job.urls.at(0) : null);
-        if (readyUrl) return readyUrl;
+        if (job.status === 'done' && job.result_url) {
+            return job.result_url;
+        }
     }
     throw new Error('Превышено время ожидания генерации.');
 }
 
-// Генерация фото
+// Генерация фото (image/flux2-pro)
 app.post('/api/image', authMiddleware, async (req, res) => {
     const { prompt } = req.body;
     if (req.user.limits.image >= MAX_LIMITS.image) {
@@ -214,9 +205,10 @@ app.post('/api/image', authMiddleware, async (req, res) => {
     }
 
     try {
-        const url = await runMediaJob({
-            model: secret.image_model,
-            prompt
+        const url = await runMediaJob(secret.image_model, {
+            prompt,
+            aspect_ratio: "1:1",
+            resolution: "1k"
         });
 
         req.user.limits.image += 1;
@@ -230,7 +222,7 @@ app.post('/api/image', authMiddleware, async (req, res) => {
     }
 });
 
-// Генерация видео (добавлен duration: 5)
+// Генерация видео (video/seedance-2)
 app.post('/api/video', authMiddleware, async (req, res) => {
     const { prompt } = req.body;
     if (req.user.limits.video >= MAX_LIMITS.video) {
@@ -238,10 +230,11 @@ app.post('/api/video', authMiddleware, async (req, res) => {
     }
 
     try {
-        const url = await runMediaJob({
-            model: secret.video_model,
+        const url = await runMediaJob(secret.video_model, {
             prompt,
-            duration: 5
+            duration: 5,
+            aspect_ratio: "16:9",
+            resolution: "720p"
         });
 
         req.user.limits.video += 1;
