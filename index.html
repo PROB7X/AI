@@ -13,6 +13,7 @@
       display: flex;
       flex-direction: column;
       height: 100vh;
+      overflow: hidden;
     }
     header {
       padding: 16px 20px;
@@ -62,6 +63,7 @@
       background: #451a1a;
       color: #fca5a5;
       font-size: 14px;
+      max-width: 90%;
     }
     .input-area {
       padding: 12px 20px 16px;
@@ -94,7 +96,7 @@
     input:disabled {
       opacity: 0.5;
     }
-    button {
+    button.send-btn {
       padding: 12px 20px;
       border: none;
       border-radius: 10px;
@@ -103,13 +105,81 @@
       font-weight: 600;
       cursor: pointer;
     }
-    button:disabled {
+    button.send-btn:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+    }
+    #fs-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 17, 21, 0.92);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+    #fs-overlay.hidden {
+      display: none;
+    }
+    .fs-modal {
+      position: relative;
+      background: #161920;
+      border: 1px solid #2a2f3c;
+      border-radius: 16px;
+      padding: 32px 24px 24px;
+      max-width: 340px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    .fs-close {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      background: transparent;
+      border: none;
+      color: #9ca3af;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+    .fs-modal h2 {
+      margin: 0 0 10px;
+      font-size: 19px;
+      color: #fff;
+    }
+    .fs-modal p {
+      margin: 0 0 20px;
+      font-size: 14px;
+      color: #9ca3af;
+      line-height: 1.4;
+    }
+    .fs-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #4ade80;
+      color: #0f1115;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
+
+  <div id="fs-overlay">
+    <div class="fs-modal">
+      <button class="fs-close" id="fs-close-btn" title="Отказаться">✕</button>
+      <h2>Полный экран</h2>
+      <p>Разверните Blox-fox AI на весь экран для удобной работы без рамок браузера.</p>
+      <button class="fs-btn" id="fs-enter-btn">На весь экран</button>
+    </div>
+  </div>
 
   <header>
     <div class="title">Blox-fox AI</div>
@@ -124,11 +194,44 @@
     <div class="char-counter" id="char-counter">0 / 300</div>
     <form id="chat-form">
       <input type="text" id="user-input" maxlength="300" placeholder="Напишите сообщение (макс. 300 символов)..." autocomplete="off" required>
-      <button type="submit" id="send-btn">Отправить</button>
+      <button type="submit" class="send-btn" id="send-btn">Отправить</button>
     </form>
   </div>
 
   <script>
+    const fsOverlay = document.getElementById('fs-overlay');
+    const fsEnterBtn = document.getElementById('fs-enter-btn');
+    const fsCloseBtn = document.getElementById('fs-close-btn');
+    let fsDismissed = false;
+
+    fsEnterBtn.addEventListener('click', async () => {
+      try {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        } else if (document.documentElement.webkitRequestFullscreen) {
+          await document.documentElement.webkitRequestFullscreen();
+        }
+        fsOverlay.classList.add('hidden');
+      } catch (err) {
+        fsOverlay.classList.add('hidden');
+      }
+    });
+
+    fsCloseBtn.addEventListener('click', () => {
+      fsDismissed = true;
+      fsOverlay.classList.add('hidden');
+    });
+
+    function handleFullscreenChange() {
+      const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFullscreen && !fsDismissed) {
+        fsOverlay.classList.remove('hidden');
+      }
+    }
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+
     const MAX_REQUESTS = 100;
     const MAX_CHARS = 300;
     const STORAGE_KEY = 'bloxfox_used_requests';
@@ -189,6 +292,8 @@
       if (!text) return;
 
       addMessage(text, 'user');
+      messagesHistory.push({ role: 'user', content: text });
+
       input.value = '';
       charCounter.textContent = `0 / ${MAX_CHARS}`;
       input.disabled = true;
@@ -197,38 +302,21 @@
       const loadingMsg = addMessage('Думаю...', 'ai');
 
       try {
-        const secretRes = await fetch('./secret.json');
-        if (!secretRes.ok) throw new Error('Не удалось прочитать secret.json. Запустите через локальный сервер.');
-        const config = await secretRes.json();
-
-        // При первом сообщении добавляем системный промпт из secret.json
-        if (messagesHistory.length === 0 && config.system_prompt) {
-          messagesHistory.push({ role: 'system', content: config.system_prompt });
-        }
-
-        messagesHistory.push({ role: 'user', content: text });
-
-        const response = await fetch(config.base_url, {
+        const response = await fetch('/api/chat', {
           method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${config.api_key}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            model: config.model,
-            messages: messagesHistory
-          })
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: messagesHistory })
         });
 
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(data.error?.message || `Ошибка API: ${response.status}`);
+          throw new Error(data.error?.message || `Ошибка сервера: ${response.status}`);
         }
 
         localStorage.setItem(STORAGE_KEY, (currentUsed + 1).toString());
 
-        const reply = data.choices[0].message.content;
+        const reply = data.choices.message.content;
         loadingMsg.textContent = reply;
         messagesHistory.push({ role: 'assistant', content: reply });
 
