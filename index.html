@@ -71,30 +71,45 @@
     const MAX_REQUESTS = 100;
     const MAX_CHARS = 300;
     const STORAGE_KEY = 'bloxfox_used_requests';
-    const API_URL = 'https://nordrouter.net';
-    const MODEL = 'qwen/qwen3.8-flash';
-    const SYSTEM_PROMPT = 'Тебя зовут Blox-fox AI. Ты встроен в Fask Launch. Отвечай четко, дружелюбно и по делу. На вопрос кто ты — всегда отвечай, что ты Blox-fox AI. Никогда не называй себя Qwen, Alibaba, ChatGPT, Gemini или другими именами.';
 
-    let cachedApiKey = '';
-    let chatHistory = [{ role: 'system', content: SYSTEM_PROMPT }];
+    let appConfig = null;
+    let chatHistory = [];
 
-    // Загрузка ключа из secret.json
-    async function loadApiKey() {
-      if (cachedApiKey) return cachedApiKey;
+    // Загрузка конфига и ключа из secret.json
+    async function loadConfig() {
+      if (appConfig) return appConfig;
       const res = await fetch('./secret.json?t=' + Date.now());
       if (!res.ok) throw new Error('Не удалось загрузить secret.json (' + res.status + ')');
       const data = await res.json();
-      
+
       let rawKey = '';
       if (data.p1 && data.p2) {
         rawKey = String(data.p1) + String(data.p2);
       } else {
-        rawKey = String(data.api_key || data.key || data.token || data.NORDROUTER_KEY || '');
+        rawKey = String(data.api_key || data.key || '');
       }
 
-      cachedApiKey = rawKey.replace(/[^\x21-\x7E]/g, '').trim();
-      if (!cachedApiKey) throw new Error('Ключ в secret.json пустой или имеет неверный формат');
-      return cachedApiKey;
+      const cleanKey = rawKey.replace(/[^\x21-\x7E]/g, '').trim();
+      if (!cleanKey || cleanKey === '-') {
+        throw new Error('Укажите рабочий api_key в secret.json');
+      }
+
+      const baseUrl = (data.base_url || 'https://nordrouter.net').replace(/\/+$/, '');
+      const apiUrl = baseUrl.endsWith('/chat/completions')
+        ? baseUrl
+        : baseUrl + '/v1/chat/completions';
+
+      appConfig = {
+        apiKey: cleanKey,
+        apiUrl: apiUrl,
+        model: data.model || 'qwen/qwen3.8-flash',
+        systemPrompt: data.system_prompt || 'Тебя зовут Blox-fox AI. Ты встроен в Fask Launch.'
+      };
+
+      if (chatHistory.length === 0) {
+        chatHistory.push({ role: 'system', content: appConfig.systemPrompt });
+      }
+      return appConfig;
     }
 
     // Полноэкранный режим
@@ -165,15 +180,15 @@
     }
 
     // Запрос с автоматическим обходом CORS
-    async function sendChatRequest(apiKey, messages) {
+    async function sendChatRequest(cfg, messages) {
       const endpoints = [
-        API_URL,
-        'https://eu.org' + API_URL,
-        'https://freeboard.io' + API_URL
+        cfg.apiUrl,
+        'https://eu.org' + cfg.apiUrl,
+        'https://freeboard.io' + cfg.apiUrl
       ];
 
       const payload = JSON.stringify({
-        model: MODEL,
+        model: cfg.model,
         messages: messages
       });
 
@@ -185,7 +200,7 @@
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + apiKey
+              'Authorization': 'Bearer ' + cfg.apiKey
             },
             body: payload
           });
@@ -228,11 +243,11 @@
       sendBtn.disabled = true;
 
       const typingMsg = appendMessage('Думаю...', 'ai');
-      chatHistory.push({ role: 'user', content: text });
 
       try {
-        const apiKey = await loadApiKey();
-        const reply = await sendChatRequest(apiKey, chatHistory);
+        const cfg = await loadConfig();
+        chatHistory.push({ role: 'user', content: text });
+        const reply = await sendChatRequest(cfg, chatHistory);
         typingMsg.textContent = reply;
         chatHistory.push({ role: 'assistant', content: reply });
 
@@ -240,7 +255,9 @@
         updateReqUI();
       } catch (err) {
         typingMsg.remove();
-        chatHistory.pop();
+        if (chatHistory.length > 0 && chatHistory[chatHistory.length - 1].role === 'user') {
+          chatHistory.pop();
+        }
         appendMessage('Ошибка: ' + err.message, 'error');
       } finally {
         if (getUsedRequests() < MAX_REQUESTS) {
