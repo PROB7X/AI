@@ -1,112 +1,410 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<title>Blox-fox AI — Чат</title>
-<style>
-  body { font-family: sans-serif; background: #1e1e2e; color: #eee; padding: 20px; }
-  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-  .limits { color: #aaa; font-size: 14px; }
-  .input-area { display: flex; gap: 10px; }
-  textarea {
-    flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #444;
-    background: #2a2a3e; color: #eee; resize: none; height: 60px;
-  }
-  button {
-    padding: 0 20px; border-radius: 8px; border: none;
-    background: #5865f2; color: #fff; cursor: pointer; font-weight: bold;
-  }
-  button:disabled { background: #555; color: #999; cursor: not-allowed; }
-  .counter { font-size: 12px; color: #888; margin-top: 4px; }
-  .error { color: #ff6b6b; font-size: 13px; margin-top: 8px; }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blox-fox AI — Fask Launch</title>
+    <style>
+        :root {
+            --bg: #0d1117;
+            --panel: #161b22;
+            --border: #30363d;
+            --accent: #ff7b00;
+            --accent-hover: #ff9500;
+            --text: #e6edf3;
+            --muted: #8b949e;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        header {
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .brand {
+            font-weight: 800;
+            font-size: 1.2rem;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .icon {
+            width: 18px;
+            height: 18px;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            flex-shrink: 0;
+        }
+        .limits {
+            display: flex;
+            gap: 12px;
+            font-size: 0.85rem;
+        }
+        .badge {
+            background: #21262d;
+            border: 1px solid var(--border);
+            padding: 4px 10px;
+            border-radius: 6px;
+        }
+        .badge span {
+            color: var(--accent);
+            font-weight: bold;
+        }
+        .tabs {
+            display: flex;
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
+        }
+        .tab {
+            flex: 1;
+            padding: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--muted);
+            border-bottom: 2px solid transparent;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .tab.active {
+            color: var(--text);
+            border-bottom-color: var(--accent);
+            background: rgba(255, 123, 0, 0.08);
+        }
+        main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            max-width: 900px;
+            width: 100%;
+            margin: 0 auto;
+        }
+        .view {
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            height: 100%;
+        }
+        .view.active {
+            display: flex;
+        }
+        .chat-box {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-right: 5px;
+        }
+        .msg {
+            max-width: 80%;
+            padding: 10px 14px;
+            border-radius: 10px;
+            line-height: 1.4;
+            font-size: 0.95rem;
+            word-wrap: break-word;
+        }
+        .msg.user {
+            align-self: flex-end;
+            background: var(--accent);
+            color: #000;
+            font-weight: 500;
+        }
+        .msg.ai {
+            align-self: flex-start;
+            background: var(--panel);
+            border: 1px solid var(--border);
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-top: auto;
+        }
+        input[type="text"] {
+            flex: 1;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 12px 15px;
+            border-radius: 8px;
+            outline: none;
+            font-size: 0.95rem;
+        }
+        input[type="text"]:focus {
+            border-color: var(--accent);
+        }
+        button {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 0 20px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        button:hover {
+            background: var(--accent-hover);
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .media-result {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            background: var(--panel);
+            border: 1px dashed var(--border);
+            border-radius: 12px;
+            min-height: 250px;
+            overflow: hidden;
+            padding: 15px;
+            text-align: center;
+            color: var(--muted);
+        }
+        .media-result img, .media-result video {
+            max-width: 100%;
+            max-height: 60vh;
+            border-radius: 8px;
+        }
+        .warning-banner {
+            background: rgba(255, 193, 7, 0.15);
+            border: 1px solid #ffc107;
+            color: #ffc107;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            display: none;
+            align-items: center;
+            gap: 8px;
+        }
+    </style>
 </head>
 <body>
 
-<div class="header">
-  <h2>Blox-fox AI</h2>
-  <div class="limits" id="limits">Запросов: 0 / 20 / 300</div>
+<header>
+    <div class="brand">
+        <svg class="icon" viewBox="0 0 24 24" style="width:22px;height:22px;">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+        </svg>
+        Blox-fox AI <small style="color:var(--muted); font-weight:400;">| Fask Launch</small>
+    </div>
+    <div class="limits">
+        <div class="badge">Чат: <span id="lim-chat">35</span>/35</div>
+        <div class="badge">Фото: <span id="lim-image">10</span>/10</div>
+        <div class="badge">Видео: <span id="lim-video">5</span>/5</div>
+    </div>
+</header>
+
+<div class="tabs">
+    <div class="tab active" onclick="switchTab('chat', this)">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        Чат
+    </div>
+    <div class="tab" onclick="switchTab('image', this)">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+        Картинки
+    </div>
+    <div class="tab" onclick="switchTab('video', this)">
+        <svg class="icon" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+        Видео
+    </div>
 </div>
 
-<div class="input-area">
-  <div style="flex:1">
-    <textarea id="msg" placeholder="Введите сообщение (макс. 100 символов)..." maxlength="100"></textarea>
-    <div class="counter"><span id="chars">0</span> / 100</div>
-  </div>
-  <button id="sendBtn" disabled>Отправить</button>
-</div>
-<div class="error" id="error"></div>
+<main>
+    <div id="https-warn" class="warning-banner">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        <span>Сайт открыт по HTTPS (GitHub Pages), а сервер работает по HTTP. Разрешите «Небезопасный контент» в настройках сайта или подключите SSL.</span>
+    </div>
 
+    <div id="view-chat" class="view active">
+        <div class="chat-box" id="chat-box">
+            <div class="msg ai">Привет! Я <b>Blox-fox AI</b>, встроенный в Fask Launch. Чем помочь?</div>
+        </div>
+        <div class="input-group">
+            <input type="text" id="chat-input" placeholder="Напиши сообщение..." onkeypress="if(event.key==='Enter') sendChat()">
+            <button id="btn-chat" onclick="sendChat()">Отправить</button>
+        </div>
+    </div>
+
+    <div id="view-image" class="view">
+        <div class="media-result" id="image-result">Здесь появится сгенерированная картинка (Flux 2 Pro)</div>
+        <div class="input-group">
+            <input type="text" id="image-input" placeholder="Опиши картинку (например: киберпанк лиса в неоновом городе)...">
+            <button id="btn-image" onclick="genImage()">Создать</button>
+        </div>
+    </div>
+
+    <div id="view-video" class="view">
+        <div class="media-result" id="video-result">Здесь появится сгенерированное видео (Seedance 2.5)</div>
+        <div class="input-group">
+            <input type="text" id="video-input" placeholder="Опиши сцену для видео...">
+            <button id="btn-video" onclick="genVideo()">Снять</button>
+        </div>
+    </div>
+</main>
 <script>
-  const DAILY_LIMIT = 20;      // лимит запросов в день
-  const CHAR_LIMIT  = 100;     // лимит символов в сообщении
+    const SERVER_URL = "http://103.82.102.226:3001";
 
-  const msgEl   = document.getElementById('msg');
-  const btnEl   = document.getElementById('sendBtn');
-  const charsEl = document.getElementById('chars');
-  const limitsEl= document.getElementById('limits');
-  const errorEl = document.getElementById('error');
+    const LOADER_SVG = `<svg class="icon" viewBox="0 0 24 24" style="animation: spin 1s linear infinite;"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line></svg>`;
 
-  // --- Работа с localStorage ---
-  function getToday() {
-    return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-  }
+    const styleSheet = document.createElement("style");
+    styleSheet.innerText = `@keyframes spin { 100% { transform: rotate(360deg); } }`;
+    document.head.appendChild(styleSheet);
 
-  function loadState() {
-    const saved = JSON.parse(localStorage.getItem('bloxfox_state') || '{}');
-    if (saved.date !== getToday()) {
-      // день сменился — сбрасываем счетчик
-      return { date: getToday(), count: 0 };
+    let userId = localStorage.getItem('fask_user_id');
+    if (!userId) {
+        userId = 'player_' + Math.random().toString(36).substring(2, 12);
+        localStorage.setItem('fask_user_id', userId);
     }
-    return saved;
-  }
 
-  function saveState(state) {
-    localStorage.setItem('bloxfox_state', JSON.stringify(state));
-  }
-
-  let state = loadState();
-
-  function updateUI() {
-    limitsEl.textContent = `Запросов: ${state.count} / ${DAILY_LIMIT} / 300`;
-    checkButton();
-  }
-
-  function checkButton() {
-    const len = msgEl.value.length;
-    const dailyOk = state.count < DAILY_LIMIT;
-    const charsOk = len > 0 && len <= CHAR_LIMIT;
-
-    btnEl.disabled = !(dailyOk && charsOk);
-
-    if (!dailyOk) {
-      errorEl.textContent = 'Дневной лимит запросов исчерпан. Попробуйте завтра.';
-    } else if (len > CHAR_LIMIT) {
-      errorEl.textContent = `Превышен лимит символов (${CHAR_LIMIT}).`;
-    } else {
-      errorEl.textContent = '';
+    if (location.protocol === 'https:') {
+        document.getElementById('https-warn').style.display = 'flex';
     }
-  }
 
-  // --- События ---
-  msgEl.addEventListener('input', () => {
-    charsEl.textContent = msgEl.value.length;
-    checkButton();
-  });
+    function switchTab(tab, el) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('view-' + tab).classList.add('active');
+    }
 
-  btnEl.addEventListener('click', () => {
-    if (btnEl.disabled) return;
-    state.count++;
-    saveState(state);
-    msgEl.value = '';
-    charsEl.textContent = 0;
-    updateUI();
-    // здесь должна быть логика отправки сообщения в AI
-    console.log('Сообщение отправлено');
-  });
+    async function fetchLimits() {
+        try {
+            const res = await fetch(`${SERVER_URL}/api/limits?userId=${userId}`);
+            const data = await res.json();
+            document.getElementById('lim-chat').innerText = data.chat;
+            document.getElementById('lim-image').innerText = data.image;
+            document.getElementById('lim-video').innerText = data.video;
+        } catch (e) {
+            console.error("Не удалось загрузить лимиты:", e);
+        }
+    }
 
-  updateUI();
+    async function sendChat() {
+        const input = document.getElementById('chat-input');
+        const btn = document.getElementById('btn-chat');
+        const box = document.getElementById('chat-box');
+        const text = input.value.trim();
+        if (!text) return;
+
+        box.innerHTML += `<div class="msg user">${text}</div>`;
+        input.value = '';
+        btn.disabled = true;
+        box.scrollTop = box.scrollHeight;
+
+        const loadingId = 'load_' + Date.now();
+        box.innerHTML += `<div class="msg ai" id="${loadingId}" style="display:flex;align-items:center;gap:8px;">${LOADER_SVG} <span>Думаю...</span></div>`;
+
+        try {
+            const res = await fetch(`${SERVER_URL}/api/chat`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text, userId })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+
+            document.getElementById(loadingId).innerText = data.reply;
+            document.getElementById('lim-chat').innerText = data.remaining;
+        } catch (err) {
+            document.getElementById(loadingId).innerHTML = `<span style="color:#ff5555;">Ошибка: ${err.message}</span>`;
+        } finally {
+            btn.disabled = false;
+            box.scrollTop = box.scrollHeight;
+        }
+    }
+
+    async function genImage() {
+        const input = document.getElementById('image-input');
+        const btn = document.getElementById('btn-image');
+        const resBox = document.getElementById('image-result');
+        const prompt = input.value.trim();
+        if (!prompt) return;
+
+        btn.disabled = true;
+        resBox.innerHTML = `${LOADER_SVG} <span>Генерация изображения (обычно 5–15 сек)...</span>`;
+
+        try {
+            const res = await fetch(`${SERVER_URL}/api/image`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt, userId })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+
+            resBox.innerHTML = `<img src="${data.url}" alt="Generated Image">`;
+            document.getElementById('lim-image').innerText = data.remaining;
+        } catch (err) {
+            resBox.innerHTML = `<span style="color:#ff5555;">Ошибка: ${err.message}</span>`;
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function genVideo() {
+        const input = document.getElementById('video-input');
+        const btn = document.getElementById('btn-video');
+        const resBox = document.getElementById('video-result');
+        const prompt = input.value.trim();
+        if (!prompt) return;
+
+        btn.disabled = true;
+        resBox.innerHTML = `${LOADER_SVG} <span>Генерация видео (может занять до 1–2 минут, не закрывайте вкладку)...</span>`;
+
+        try {
+            const res = await fetch(`${SERVER_URL}/api/video`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt, userId })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+
+            resBox.innerHTML = `<video src="${data.url}" controls autoplay loop></video>`;
+            document.getElementById('lim-video').innerText = data.remaining;
+        } catch (err) {
+            resBox.innerHTML = `<span style="color:#ff5555;">Ошибка: ${err.message}</span>`;
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    fetchLimits();
 </script>
-
 </body>
 </html>
