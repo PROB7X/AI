@@ -7,8 +7,6 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background-color: #111317; color: #e4e6eb; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
-    
-    /* Оверлей полного экрана */
     #fs-overlay { position: fixed; inset: 0; background: rgba(11, 13, 17, 0.94); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; }
     #fs-overlay.hidden { display: none; }
     .fs-card { position: relative; background: #1c1f26; border: 1px solid #2d323e; border-radius: 16px; padding: 28px 22px; max-width: 340px; width: 100%; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.5); }
@@ -16,20 +14,14 @@
     .fs-card h2 { font-size: 19px; margin-bottom: 10px; color: #ffffff; }
     .fs-card p { font-size: 14px; color: #a0a8b8; line-height: 1.45; margin-bottom: 20px; }
     .fs-btn { background: #22c55e; color: #052e16; font-weight: 600; border: none; border-radius: 10px; padding: 12px 20px; font-size: 15px; width: 100%; cursor: pointer; }
-
-    /* Шапка */
     header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #16191f; border-bottom: 1px solid #242832; flex-shrink: 0; }
     .title { font-size: 17px; font-weight: 700; color: #4ade80; }
     .limits-info { font-size: 13px; color: #9ca3af; }
-
-    /* Окно чата */
     #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
     .msg { max-width: 82%; padding: 11px 14px; border-radius: 14px; font-size: 15px; line-height: 1.45; word-wrap: break-word; white-space: pre-wrap; }
     .msg.ai { background: #1e222b; color: #f3f4f6; align-self: flex-start; border-bottom-left-radius: 4px; }
     .msg.user { background: #1d4ed8; color: #ffffff; align-self: flex-end; border-bottom-right-radius: 4px; }
     .msg.error { background: #3f1d1d; color: #fca5a5; border: 1px solid #7f1d1d; align-self: center; font-size: 13px; max-width: 92%; }
-
-    /* Поле ввода */
     .input-area { padding: 10px 14px 14px; background: #16191f; border-top: 1px solid #242832; flex-shrink: 0; }
     .char-counter { text-align: right; font-size: 11px; color: #6b7280; margin-bottom: 6px; }
     #chat-form { display: flex; gap: 8px; }
@@ -75,7 +67,6 @@
     let appConfig = null;
     let chatHistory = [];
 
-    // Загрузка конфига и ключа из secret.json
     async function loadConfig() {
       if (appConfig) return appConfig;
       const res = await fetch('./secret.json?t=' + Date.now());
@@ -112,7 +103,6 @@
       return appConfig;
     }
 
-    // Полноэкранный режим
     const fsOverlay = document.getElementById('fs-overlay');
     const fsEnterBtn = document.getElementById('fs-enter-btn');
     const fsCloseBtn = document.getElementById('fs-close-btn');
@@ -141,7 +131,6 @@
       }
     });
 
-    // Счётчики
     const reqCounter = document.getElementById('req-counter');
     const charCounter = document.getElementById('char-counter');
     const userInput = document.getElementById('user-input');
@@ -179,12 +168,14 @@
       return div;
     }
 
-    // Запрос с автоматическим обходом CORS
     async function sendChatRequest(cfg, messages) {
+      const target = cfg.apiUrl;
       const endpoints = [
-        cfg.apiUrl,
-        'https://eu.org' + cfg.apiUrl,
-        'https://freeboard.io' + cfg.apiUrl
+        target,
+        'https://corsproxy.org?' + encodeURIComponent(target),
+        'https://cors.sh' + target,
+        'https://herokuapp.com' + target,
+        'https://codetabs.com' + encodeURIComponent(target)
       ];
 
       const payload = JSON.stringify({
@@ -200,7 +191,8 @@
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + cfg.apiKey
+              'Authorization': 'Bearer ' + cfg.apiKey,
+              'x-requested-with': 'XMLHttpRequest'
             },
             body: payload
           });
@@ -210,22 +202,22 @@
           try {
             json = JSON.parse(text);
           } catch (e) {
-            throw new Error(`Сервер вернул не JSON (статус ${response.status})`);
+            throw new Error(`Статус ${response.status}`);
           }
 
           if (!response.ok) {
             throw new Error(json.error?.message || `Ошибка API: ${response.status}`);
           }
 
-          if (json.choices && json.choices?.message?.content) {
+          if (json.choices && json.choices && json.choices.message && json.choices.message.content) {
             return json.choices.message.content;
           }
-          throw new Error('Пустой ответ от модели');
+          throw new Error('Пустой ответ');
         } catch (err) {
           lastError = err;
         }
       }
-      throw lastError || new Error('Не удалось связаться с сервером');
+      throw lastError || new Error('Failed to fetch');
     }
 
     chatForm.addEventListener('submit', async (e) => {
