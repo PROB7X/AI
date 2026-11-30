@@ -104,7 +104,7 @@ app.get('/api/state', authMiddleware, (req, res) => {
     });
 });
 
-// Чат с поддержкой разных диалогов и контекста
+// Чат
 app.post('/api/chat', authMiddleware, async (req, res) => {
     const { message, chatId } = req.body;
     if (req.user.limits.chat >= MAX_LIMITS.chat) {
@@ -161,7 +161,6 @@ app.post('/api/chat', authMiddleware, async (req, res) => {
     }
 });
 
-// Удаление конкретного чата
 app.post('/api/chat/delete', authMiddleware, (req, res) => {
     const { chatId } = req.body;
     req.user.chats = req.user.chats.filter(c => c.id !== chatId);
@@ -169,7 +168,45 @@ app.post('/api/chat/delete', authMiddleware, (req, res) => {
     res.json({ chats: req.user.chats });
 });
 
-// Генерация картинок (поддержка URL и Base64)
+// Универсальная функция запуска и ожидания задачи /media/generate
+async function runMediaJob(payload) {
+    const startRes = await fetch(`${BASE_URL}/media/generate`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    const startText = await startRes.text();
+    let data;
+    try { data = JSON.parse(startText); } catch (e) { throw new Error('Ответ /media/generate не JSON: ' + startText.slice(0, 150)); }
+    if (!startRes.ok) throw new Error(data.error?.message || data.message || JSON.stringify(data));
+
+    // Если ссылка вернулась сразу
+    const directUrl = data.url || data.output?.url || data.result?.url || (Array.isArray(data.output) ? data.output.at(0) : null);
+    if (directUrl && typeof directUrl === 'string') return directUrl;
+
+    // Если вернулся ID задания — опрашиваем статус до готовности
+    const jobId = data.id || data.job_id || data.task_id;
+    if (!jobId) throw new Error('Не получен ни URL, ни ID задания: ' + startText.slice(0, 180));
+
+    for (let i = 0; i < 45; i++) {
+        await new Promise(r => setTimeout(r, 3000));
+        const checkRes = await fetch(`${BASE_URL}/media/jobs/${jobId}`, {
+            headers: { 'Authorization': `Bearer ${API_KEY}` }
+        });
+        if (!checkRes.ok) continue;
+        const job = await checkRes.json();
+
+        const status = (job.status || '').toLowerCase();
+        if (status === 'failed' || status === 'error') {
+            throw new Error(job.error || 'Генерация завершилась с ошибкой');
+        }
+        const readyUrl = job.url || job.output?.url || job.result?.url || (Array.isArray(job.output) ? job.output.at(0) : null) || (Array.isArray(job.urls) ? job.urls.at(0) : null);
+        if (readyUrl) return readyUrl;
+    }
+    throw new Error('Превышено время ожидания генерации.');
+}
+
+// Генерация фото
 app.post('/api/image', authMiddleware, async (req, res) => {
     const { prompt } = req.body;
     if (req.user.limits.image >= MAX_LIMITS.image) {
@@ -177,19 +214,10 @@ app.post('/api/image', authMiddleware, async (req, res) => {
     }
 
     try {
-        const response = await fetch(`${BASE_URL}/v1/images/generations`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: secret.image_model, prompt, n: 1, size: "1024x1024" })
+        const url = await runMediaJob({
+            model: secret.image_model,
+            prompt
         });
-        const text = await response.text();
-        let data;
-        try { data = JSON.parse(text); } catch (e) { throw new Error('Ответ API не JSON: ' + text.slice(0, 120)); }
-        if (!response.ok) throw new Error(data.error?.message || JSON.stringify(data));
-
-        const firstImg = Array.isArray(data.data) ? data.data.at(0) : null;
-        let url = firstImg?.url || data.url || (firstImg?.b64_json ? `data:image/png;base64,${firstImg.b64_json}` : null);
-        if (!url) throw new Error('Неизвестный формат ответа фото: ' + text.slice(0, 160));
 
         req.user.limits.image += 1;
         req.user.history.unshift({ type: 'image', prompt, result: url, time: Date.now() });
@@ -202,7 +230,7 @@ app.post('/api/image', authMiddleware, async (req, res) => {
     }
 });
 
-// Генерация видео (проверка эндпоинта /v1/videos/generations и fallback на чат-роутер)
+// Генерация видео (добавлен duration: 5)
 app.post('/api/video', authMiddleware, async (req, res) => {
     const { prompt } = req.body;
     if (req.user.limits.video >= MAX_LIMITS.video) {
@@ -210,37 +238,11 @@ app.post('/api/video', authMiddleware, async (req, res) => {
     }
 
     try {
-        let response = await fetch(`${BASE_URL}/v1/videos/generations`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: secret.video_model, prompt })
+        const url = await runMediaJob({
+            model: secret.video_model,
+            prompt,
+            duration: 5
         });
-        let text = await response.text();
-
-        // Если эндпоинт /v1/videos/generations не поддерживается (404 / Cannot POST), пробуем через chat/completions
-        if (response.status === 404 || text.includes('Cannot POST')) {
-            response = await fetch(`${BASE_URL}/v1/chat/completions`, {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    model: secret.video_model,
-                    messages: [{ role: 'user', content: prompt }]
-                })
-            });
-            text = await response.text();
-        }
-
-        let data;
-        try { data = JSON.parse(text); } catch (e) { throw new Error('Ответ видео API не JSON: ' + text.slice(0, 140)); }
-        if (!response.ok) throw new Error(data.error?.message || JSON.stringify(data));
-
-        const firstItem = Array.isArray(data.data) ? data.data.at(0) : null;
-        const firstChoice = Array.isArray(data.choices) ? data.choices.at(0) : null;
-        const contentStr = firstChoice?.message?.content || '';
-        const matchUrl = contentStr.match(/https?:\/\/[^\s)"']+\.(mp4|webm|mov)/i) || contentStr.match(/https?:\/\/[^\s)"']+/i);
-
-        const url = firstItem?.url || data.url || data.video_url || (matchUrl ? matchUrl.at(0) : null);
-        if (!url) throw new Error('Не найдена ссылка на видео в ответе: ' + text.slice(0, 160));
 
         req.user.limits.video += 1;
         req.user.history.unshift({ type: 'video', prompt, result: url, time: Date.now() });
