@@ -1,586 +1,112 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Blox-fox AI — Чат</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background-color: #111317; color: #e4e6eb; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
-
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes cardPop { from { opacity: 0; transform: scale(0.92) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-    @keyframes msgAppear { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
-    @keyframes dotBounce { 0%, 80%, 100% { transform: translateY(0); opacity: 0.4; } 40% { transform: translateY(-5px); opacity: 1; } }
-
-    /* Оверлеи и модальные окна */
-    .overlay-bg { position: fixed; inset: 0; background: rgba(11, 13, 17, 0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; animation: fadeIn 0.22s ease-out; transition: opacity 0.22s ease; }
-    .overlay-bg.hidden { opacity: 0; pointer-events: none; }
-    .modal-card { position: relative; background: #1c1f26; border: 1px solid #2d323e; border-radius: 16px; padding: 24px 20px; max-width: 340px; width: 100%; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.5); animation: cardPop 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
-    .modal-close { position: absolute; top: 12px; right: 14px; background: none; border: none; color: #8b92a5; font-size: 20px; cursor: pointer; padding: 4px; }
-    .modal-card h2 { font-size: 18px; margin-bottom: 10px; color: #fff; }
-    .modal-card p { font-size: 14px; color: #a0a8b8; line-height: 1.45; margin-bottom: 18px; }
-    .primary-btn { background: #22c55e; color: #052e16; font-weight: 600; border: none; border-radius: 10px; padding: 12px 20px; font-size: 15px; width: 100%; cursor: pointer; }
-
-    /* Предпросмотр веб-страницы */
-    .preview-box { background: #16191f; border: 1px solid #2d323e; border-radius: 14px; width: 100%; max-width: 720px; height: 82dvh; display: flex; flex-direction: column; overflow: hidden; animation: cardPop 0.25s ease; }
-    .preview-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #1c1f26; border-bottom: 1px solid #2d323e; font-size: 13px; color: #e4e6eb; }
-    .preview-frame { flex: 1; width: 100%; border: none; background: #ffffff; }
-
-    /* Боковая панель истории чатов */
-    #sidebar-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 500; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
-    #sidebar-backdrop.open { opacity: 1; pointer-events: auto; }
-    #sidebar { position: fixed; top: 0; bottom: 0; left: 0; width: 270px; background: #16191f; border-right: 1px solid #242832; z-index: 501; transform: translateX(-100%); transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; padding: 14px; }
-    #sidebar.open { transform: translateX(0); }
-    .new-chat-btn { display: flex; align-items: center; justify-content: center; gap: 8px; background: #22c55e; color: #052e16; font-weight: 600; border: none; border-radius: 10px; padding: 11px; font-size: 14px; cursor: pointer; margin-bottom: 14px; }
-    .chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-    .chat-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: #1c2029; color: #d1d5db; font-size: 13.5px; cursor: pointer; border: 1px solid transparent; transition: background 0.15s; }
-    .chat-item.active { border-color: #4ade80; background: #1e2623; color: #ffffff; }
-    .chat-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; padding-right: 6px; }
-    .del-chat-btn { background: none; border: none; color: #6b7280; font-size: 14px; cursor: pointer; padding: 2px 5px; }
-    .del-chat-btn:hover { color: #ef4444; }
-
-    /* Шапка */
-    header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: #16191f; border-bottom: 1px solid #242832; flex-shrink: 0; }
-    .header-left { display: flex; align-items: center; gap: 10px; }
-    .menu-btn { background: #1e222b; border: 1px solid #2d3340; color: #e4e6eb; border-radius: 8px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-    .title { font-size: 17px; font-weight: 700; color: #4ade80; }
-    .limits-info { font-size: 12.5px; color: #9ca3af; }
-
-    /* Окно чата */
-    #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
-    .msg { max-width: 88%; padding: 11px 14px; border-radius: 14px; font-size: 15px; line-height: 1.45; word-wrap: break-word; white-space: pre-wrap; animation: msgAppear 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
-    .msg.ai { background: #1e222b; color: #f3f4f6; align-self: flex-start; border-bottom-left-radius: 4px; }
-    .msg.user { background: #1d4ed8; color: #ffffff; align-self: flex-end; border-bottom-right-radius: 4px; }
-    .msg.error { background: #3f1d1d; color: #fca5a5; border: 1px solid #7f1d1d; align-self: center; font-size: 13px; max-width: 92%; }
-    .msg.notify { background: #162a22; color: #86efac; border: 1px solid #22c55e; align-self: center; font-size: 13px; max-width: 92%; }
-    /* Блоки кода с 3 SVG-кнопками и файловыми действиями */
-    .code-wrap { margin: 8px 0; background: #0d0f13; border: 1px solid #2d3340; border-radius: 10px; overflow: hidden; white-space: normal; }
-    .code-header { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #161922; border-bottom: 1px solid #262b36; font-size: 12px; color: #9ca3af; }
-    .code-actions { display: flex; align-items: center; gap: 4px; }
-    .icon-btn { background: #222733; color: #cbd5e1; border: 1px solid #303646; border-radius: 6px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s; }
-    .icon-btn:hover { background: #2d3343; color: #ffffff; }
-    .icon-btn:active { transform: scale(0.92); }
-    .icon-btn.active { background: #16a34a; border-color: #22c55e; color: #ffffff; }
-    .icon-btn.notify-active { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
-    .icon-btn svg { width: 15px; height: 15px; }
-    .code-body { transition: max-height 0.25s ease; }
-    .code-wrap.collapsed .code-body { display: none; }
-    .code-wrap.collapsed .code-header { border-bottom: none; }
-    .code-wrap pre { padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.4; color: #e2e8f0; white-space: pre; margin: 0; }
-    .file-bar { display: flex; gap: 6px; padding: 8px 10px; background: #13161d; border-top: 1px solid #222733; flex-wrap: wrap; }
-    .file-action-btn { flex: 1; min-width: 85px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #1e2430; border: 1px solid #323a4b; color: #e2e8f0; border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 500; cursor: pointer; transition: background 0.15s; }
-    .file-action-btn:hover { background: #283040; }
-    .file-action-btn.open-web { background: #15803d; border-color: #22c55e; color: #ffffff; }
-    .inline-code { background: #12151c; border: 1px solid #2d3340; padding: 1px 5px; border-radius: 5px; font-family: monospace; font-size: 13.5px; color: #86efac; }
-
-    /* Индикатор печати и поле ввода */
-    .typing-dots { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 4px; }
-    .typing-dots span { width: 6px; height: 6px; background: #9ca3af; border-radius: 50%; animation: dotBounce 1.2s infinite ease-in-out; }
-    .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
-    .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
-    .input-area { padding: 10px 14px 14px; background: #16191f; border-top: 1px solid #242832; flex-shrink: 0; }
-    .char-counter { text-align: right; font-size: 11px; color: #6b7280; margin-bottom: 6px; }
-    #chat-form { display: flex; gap: 8px; }
-    #user-input { flex: 1; background: #1e222b; border: 1px solid #2f3542; border-radius: 10px; padding: 12px 14px; color: #ffffff; font-size: 15px; outline: none; }
-    #user-input:focus { border-color: #4ade80; }
-    .send-btn { background: #22c55e; color: #052e16; border: none; border-radius: 10px; width: 46px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
-    .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .send-btn svg { width: 20px; height: 20px; }
-  </style>
+<meta charset="UTF-8">
+<title>Blox-fox AI — Чат</title>
+<style>
+  body { font-family: sans-serif; background: #1e1e2e; color: #eee; padding: 20px; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .limits { color: #aaa; font-size: 14px; }
+  .input-area { display: flex; gap: 10px; }
+  textarea {
+    flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #444;
+    background: #2a2a3e; color: #eee; resize: none; height: 60px;
+  }
+  button {
+    padding: 0 20px; border-radius: 8px; border: none;
+    background: #5865f2; color: #fff; cursor: pointer; font-weight: bold;
+  }
+  button:disabled { background: #555; color: #999; cursor: not-allowed; }
+  .counter { font-size: 12px; color: #888; margin-top: 4px; }
+  .error { color: #ff6b6b; font-size: 13px; margin-top: 8px; }
+</style>
 </head>
 <body>
 
-  <div id="fs-overlay" class="overlay-bg">
-    <div class="modal-card">
-      <button class="modal-close" id="fs-close-btn">✕</button>
-      <h2>Полный экран</h2>
-      <p>Разверните Blox-fox AI на весь экран для удобной работы без рамок браузера.</p>
-      <button class="primary-btn" id="fs-enter-btn">На весь экран</button>
-    </div>
+<div class="header">
+  <h2>Blox-fox AI</h2>
+  <div class="limits" id="limits">Запросов: 0 / 20 / 300</div>
+</div>
+
+<div class="input-area">
+  <div style="flex:1">
+    <textarea id="msg" placeholder="Введите сообщение (макс. 100 символов)..." maxlength="100"></textarea>
+    <div class="counter"><span id="chars">0</span> / 100</div>
   </div>
+  <button id="sendBtn" disabled>Отправить</button>
+</div>
+<div class="error" id="error"></div>
 
-  <div id="preview-overlay" class="overlay-bg hidden">
-    <div class="preview-box">
-      <div class="preview-top">
-        <span>Предпросмотр веб-страницы</span>
-        <button class="icon-btn" id="close-preview-btn" title="Закрыть">✕</button>
-      </div>
-      <iframe id="preview-frame" class="preview-frame" sandbox="allow-scripts"></iframe>
-    </div>
-  </div>
+<script>
+  const DAILY_LIMIT = 20;      // лимит запросов в день
+  const CHAR_LIMIT  = 100;     // лимит символов в сообщении
 
-  <div id="sidebar-backdrop"></div>
-  <aside id="sidebar">
-    <button class="new-chat-btn" id="new-chat-btn">+ Новый диалог</button>
-    <div class="chat-list" id="chat-list"></div>
-  </aside>
+  const msgEl   = document.getElementById('msg');
+  const btnEl   = document.getElementById('sendBtn');
+  const charsEl = document.getElementById('chars');
+  const limitsEl= document.getElementById('limits');
+  const errorEl = document.getElementById('error');
 
-  <header>
-    <div class="header-left">
-      <button class="menu-btn" id="menu-btn" aria-label="История чатов">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-      </button>
-      <div class="title">Blox-fox AI</div>
-    </div>
-    <div class="limits-info" id="req-counter">Запросов: 0 / 100</div>
-  </header>
+  // --- Работа с localStorage ---
+  function getToday() {
+    return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+  }
 
-  <div id="chat"></div>
-
-  <div class="input-area">
-    <div class="char-counter" id="char-counter">0 / 300</div>
-    <form id="chat-form">
-      <input type="text" id="user-input" maxlength="300" placeholder="Напишите сообщение (макс. 300)..." autocomplete="off" required />
-      <button type="submit" class="send-btn" id="send-btn" aria-label="Отправить">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-      </button>
-    </form>
-  </div>
-  <script>
-    const MAX_REQUESTS = 100;
-    const MAX_CHARS = 300;
-    const STORAGE_KEY = 'bloxfox_used_requests';
-    const SESSIONS_KEY = 'bloxfox_chat_sessions_v1';
-    const ACTIVE_CHAT_KEY = 'bloxfox_active_chat_id';
-
-    let appConfig = null;
-    let sessions = [];
-    let activeChatId = null;
-
-    const EXTRA_PROMPT = ' Если пользователь просит создать веб-страницу, сайт или файл, всегда выдавай полный рабочий код в одном блоке ```html ... ``` (или нужном языке), чтобы пользователь мог сразу скачать или открыть страницу.';
-
-    async function loadConfig() {
-      if (appConfig) return appConfig;
-      const res = await fetch('./secret.json?t=' + Date.now());
-      if (!res.ok) throw new Error('Не удалось загрузить secret.json (' + res.status + ')');
-      const data = await res.json();
-
-      let rawKey = (data.p1 && data.p2) ? (String(data.p1) + String(data.p2)) : String(data.api_key || data.key || '');
-      const cleanKey = rawKey.replace(/[^\x21-\x7E]/g, '').trim();
-      if (!cleanKey || cleanKey === '-') throw new Error('Укажите рабочий api_key в secret.json');
-
-      const baseUrl = (data.base_url || 'https://nordrouter.net').replace(/\/+$/, '');
-      const apiUrl = baseUrl.endsWith('/chat/completions') ? baseUrl : baseUrl + '/v1/chat/completions';
-
-      appConfig = {
-        apiKey: cleanKey,
-        apiUrl: apiUrl,
-        model: data.model || 'qwen/qwen3.8-flash',
-        systemPrompt: (data.system_prompt || 'Тебя зовут Blox-fox AI. Ты встроен в Fask Launch.') + EXTRA_PROMPT
-      };
-      return appConfig;
+  function loadState() {
+    const saved = JSON.parse(localStorage.getItem('bloxfox_state') || '{}');
+    if (saved.date !== getToday()) {
+      // день сменился — сбрасываем счетчик
+      return { date: getToday(), count: 0 };
     }
+    return saved;
+  }
 
-    // --- Управление историей чатов ---
-    function loadSessions() {
-      try {
-        sessions = JSON.parse(localStorage.getItem(SESSIONS_KEY) || '[]');
-      } catch (e) {
-        sessions = [];
-      }
-      activeChatId = localStorage.getItem(ACTIVE_CHAT_KEY);
-      if (!sessions.length) {
-        createNewChat(false);
-      } else if (!sessions.some(s => s.id === activeChatId)) {
-        activeChatId = sessions.at(0).id;
-      }
+  function saveState(state) {
+    localStorage.setItem('bloxfox_state', JSON.stringify(state));
+  }
+
+  let state = loadState();
+
+  function updateUI() {
+    limitsEl.textContent = `Запросов: ${state.count} / ${DAILY_LIMIT} / 300`;
+    checkButton();
+  }
+
+  function checkButton() {
+    const len = msgEl.value.length;
+    const dailyOk = state.count < DAILY_LIMIT;
+    const charsOk = len > 0 && len <= CHAR_LIMIT;
+
+    btnEl.disabled = !(dailyOk && charsOk);
+
+    if (!dailyOk) {
+      errorEl.textContent = 'Дневной лимит запросов исчерпан. Попробуйте завтра.';
+    } else if (len > CHAR_LIMIT) {
+      errorEl.textContent = `Превышен лимит символов (${CHAR_LIMIT}).`;
+    } else {
+      errorEl.textContent = '';
     }
+  }
 
-    function saveSessions() {
-      localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-      localStorage.setItem(ACTIVE_CHAT_KEY, activeChatId);
-      renderChatList();
-    }
+  // --- События ---
+  msgEl.addEventListener('input', () => {
+    charsEl.textContent = msgEl.value.length;
+    checkButton();
+  });
 
-    function getActiveSession() {
-      return sessions.find(s => s.id === activeChatId);
-    }
+  btnEl.addEventListener('click', () => {
+    if (btnEl.disabled) return;
+    state.count++;
+    saveState(state);
+    msgEl.value = '';
+    charsEl.textContent = 0;
+    updateUI();
+    // здесь должна быть логика отправки сообщения в AI
+    console.log('Сообщение отправлено');
+  });
 
-    function createNewChat(switchAndClose = true) {
-      const id = 'chat_' + Date.now();
-      sessions.unshift({
-        id: id,
-        title: 'Новый диалог',
-        messages: []
-      });
-      activeChatId = id;
-      saveSessions();
-      renderActiveChat();
-      if (switchAndClose) toggleSidebar(false);
-    }
+  updateUI();
+</script>
 
-    function deleteChat(id, e) {
-      e.stopPropagation();
-      sessions = sessions.filter(s => s.id !== id);
-      if (!sessions.length) {
-        createNewChat(false);
-      } else if (activeChatId === id) {
-        activeChatId = sessions.at(0).id;
-        saveSessions();
-        renderActiveChat();
-      } else {
-        saveSessions();
-      }
-    }
-
-    function renderChatList() {
-      const listEl = document.getElementById('chat-list');
-      listEl.innerHTML = '';
-      sessions.forEach(s => {
-        const item = document.createElement('div');
-        item.className = 'chat-item' + (s.id === activeChatId ? ' active' : '');
-        const titleSpan = document.createElement('span');
-        titleSpan.className = 'chat-item-title';
-        titleSpan.textContent = s.title;
-
-        const delBtn = document.createElement('button');
-        delBtn.className = 'del-chat-btn';
-        delBtn.textContent = '✕';
-        delBtn.title = 'Удалить диалог';
-        delBtn.addEventListener('click', (e) => deleteChat(s.id, e));
-
-        item.appendChild(titleSpan);
-        item.appendChild(delBtn);
-        item.addEventListener('click', () => {
-          activeChatId = s.id;
-          saveSessions();
-          renderActiveChat();
-          toggleSidebar(false);
-        });
-        listEl.appendChild(item);
-      });
-    }
-
-    function renderActiveChat() {
-      const chatBox = document.getElementById('chat');
-      chatBox.innerHTML = '';
-      appendMessage('Привет! Я Blox-fox AI. Чем помочь?', 'ai');
-      const session = getActiveSession();
-      if (session) {
-        session.messages.forEach(m => {
-          if (m.role === 'user') {
-            appendMessage(m.content, 'user');
-          } else if (m.role === 'assistant') {
-            const msgEl = appendMessage('', 'ai');
-            renderFormattedMessage(msgEl, m.content);
-          }
-        });
-      }
-      chatBox.scrollTop = chatBox.scrollHeight;
-    }
-    // --- Боковое меню и модальные окна ---
-    const sidebar = document.getElementById('sidebar');
-    const sidebarBackdrop = document.getElementById('sidebar-backdrop');
-    function toggleSidebar(open) {
-      sidebar.classList.toggle('open', open);
-      sidebarBackdrop.classList.toggle('open', open);
-    }
-    document.getElementById('menu-btn').addEventListener('click', () => toggleSidebar(true));
-    sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
-    document.getElementById('new-chat-btn').addEventListener('click', () => createNewChat(true));
-
-    const previewOverlay = document.getElementById('preview-overlay');
-    const previewFrame = document.getElementById('preview-frame');
-    document.getElementById('close-preview-btn').addEventListener('click', () => {
-      previewOverlay.classList.add('hidden');
-      previewFrame.srcdoc = '';
-    });
-
-    function openWebPreview(htmlCode) {
-      previewFrame.srcdoc = htmlCode;
-      previewOverlay.classList.remove('hidden');
-    }
-
-    function downloadCodeAsFile(codeText, lang) {
-      const extMap = { html: 'html', htm: 'html', css: 'css', js: 'js', javascript: 'js', python: 'py', py: 'py', json: 'json', txt: 'txt' };
-      const ext = extMap[lang.toLowerCase()] || 'txt';
-      const fileName = ext === 'html' ? 'index.html' : `bloxfox_file.${ext}`;
-      const blob = new Blob([codeText], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }
-
-    // Полноэкранный режим
-    const fsOverlay = document.getElementById('fs-overlay');
-    let fsDismissed = false;
-    document.getElementById('fs-enter-btn').addEventListener('click', async () => {
-      try {
-        if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-        else if (document.documentElement.webkitRequestFullscreen) await document.documentElement.webkitRequestFullscreen();
-      } catch (e) {}
-      fsOverlay.classList.add('hidden');
-    });
-    document.getElementById('fs-close-btn').addEventListener('click', () => {
-      fsDismissed = true;
-      fsOverlay.classList.add('hidden');
-    });
-    document.addEventListener('fullscreenchange', () => {
-      if (!document.fullscreenElement && !fsDismissed) fsOverlay.classList.remove('hidden');
-    });
-
-    // --- Рендер сообщений, 3 SVG-кнопки и файлы ---
-    function escapeHtml(str) {
-      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
-
-    function formatInlineMarkdown(text) {
-      let safe = escapeHtml(text);
-      safe = safe.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
-      safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      safe = safe.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-      return safe;
-    }
-
-    const SVG_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-    const SVG_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-    const SVG_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>';
-    const SVG_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
-
-    function renderFormattedMessage(container, rawText) {
-      container.innerHTML = '';
-      const regex = /```([a-zA-Z0-9_-]*)\n?([\s\(\S\)]*?)```/g;
-      let lastIndex = 0;
-      let match;
-
-      while ((match = regex.exec(rawText)) !== null) {
-        if (match.index > lastIndex) {
-          const span = document.createElement('span');
-          span.innerHTML = formatInlineMarkdown(rawText.slice(lastIndex, match.index));
-          container.appendChild(span);
-        }
-
-        const lang = (match || 'code').toLowerCase();
-        const codeText = match.replace(/\n$/, '');
-        const isWeb = lang === 'html' || lang === 'htm' || codeText.trim().startsWith('<!DOCTYPE') || codeText.trim().startsWith('<html');
-
-        const wrap = document.createElement('div');
-        wrap.className = 'code-wrap';
-
-        const header = document.createElement('div');
-        header.className = 'code-header';
-
-        const langLabel = document.createElement('span');
-        langLabel.textContent = isWeb ? 'index.html (веб-страница)' : lang;
-
-        const actions = document.createElement('div');
-        actions.className = 'code-actions';
-
-        // Кнопка 1: Скопировать (SVG)
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'icon-btn';
-        copyBtn.title = 'Скопировать код';
-        copyBtn.innerHTML = SVG_COPY;
-        copyBtn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(codeText);
-            copyBtn.innerHTML = SVG_CHECK;
-            copyBtn.classList.add('active');
-            setTimeout(() => {
-              copyBtn.innerHTML = SVG_COPY;
-              copyBtn.classList.remove('active');
-            }, 1800);
-          } catch (e) {}
-        });
-        // Кнопка 2: Свернуть / Развернуть как в Алисе AI (SVG)
-        const foldBtn = document.createElement('button');
-        foldBtn.type = 'button';
-        foldBtn.className = 'icon-btn';
-        foldBtn.title = 'Свернуть / Развернуть';
-        foldBtn.innerHTML = SVG_CHEVRON;
-        foldBtn.addEventListener('click', () => {
-          const collapsed = wrap.classList.toggle('collapsed');
-          foldBtn.style.transform = collapsed ? 'rotate(180deg)' : 'rotate(0deg)';
-        });
-
-        // Кнопка 3: Сообщить, когда готово (SVG)
-        const notifyBtn = document.createElement('button');
-        notifyBtn.type = 'button';
-        notifyBtn.className = 'icon-btn';
-        notifyBtn.title = 'Сообщить, когда готово';
-        notifyBtn.innerHTML = SVG_BELL;
-        notifyBtn.addEventListener('click', () => {
-          if (notifyBtn.classList.contains('notify-active')) return;
-          notifyBtn.classList.add('notify-active');
-          if ('Notification' in window && Notification.permission === 'default') {
-            Notification.requestPermission();
-          }
-          setTimeout(() => {
-            const label = isWeb ? 'веб-страница index.html' : `блок кода (${lang})`;
-            appendMessage(`🔔 Готово! Ваш файл / ${label} полностью сформирован и готов к скачиванию или открытию.`, 'notify');
-            if ('Notification' in window && Notification.permission === 'granted') {
-              new Notification('Blox-fox AI', { body: `Готово: ${label}` });
-            }
-          }, 900);
-        });
-
-        actions.appendChild(copyBtn);
-        actions.appendChild(foldBtn);
-        actions.appendChild(notifyBtn);
-        header.appendChild(langLabel);
-        header.appendChild(actions);
-
-        const bodyDiv = document.createElement('div');
-        bodyDiv.className = 'code-body';
-        const pre = document.createElement('pre');
-        const codeEl = document.createElement('code');
-        codeEl.textContent = codeText;
-        pre.appendChild(codeEl);
-        bodyDiv.appendChild(pre);
-
-        // Панель файла (Скачать / Открыть / Скопировать)
-        const fileBar = document.createElement('div');
-        fileBar.className = 'file-bar';
-
-        const dlBtn = document.createElement('button');
-        dlBtn.type = 'button';
-        dlBtn.className = 'file-action-btn';
-        dlBtn.textContent = '⬇ Скачать файл';
-        dlBtn.addEventListener('click', () => downloadCodeAsFile(codeText, isWeb ? 'html' : lang));
-        fileBar.appendChild(dlBtn);
-
-        if (isWeb) {
-          const openBtn = document.createElement('button');
-          openBtn.type = 'button';
-          openBtn.className = 'file-action-btn open-web';
-          openBtn.textContent = '🌐 Открыть сайт';
-          openBtn.addEventListener('click', () => openWebPreview(codeText));
-          fileBar.appendChild(openBtn);
-        }
-
-        const copyFileBtn = document.createElement('button');
-        copyFileBtn.type = 'button';
-        copyFileBtn.className = 'file-action-btn';
-        copyFileBtn.textContent = '📋 Копировать';
-        copyFileBtn.addEventListener('click', async () => {
-          await navigator.clipboard.writeText(codeText);
-          copyFileBtn.textContent = '✓ Скопировано';
-          setTimeout(() => { copyFileBtn.textContent = '📋 Копировать'; }, 1600);
-        });
-        fileBar.appendChild(copyFileBtn);
-
-        wrap.appendChild(header);
-        wrap.appendChild(bodyDiv);
-        wrap.appendChild(fileBar);
-        container.appendChild(wrap);
-
-        lastIndex = regex.lastIndex;
-      }
-
-      if (lastIndex < rawText.length) {
-        const span = document.createElement('span');
-        span.innerHTML = formatInlineMarkdown(rawText.slice(lastIndex));
-        container.appendChild(span);
-      }
-    }
-
-    const reqCounter = document.getElementById('req-counter');
-    const charCounter = document.getElementById('char-counter');
-    const userInput = document.getElementById('user-input');
-    const chatForm = document.getElementById('chat-form');
-    const sendBtn = document.getElementById('send-btn');
-    const chatBox = document.getElementById('chat');
-
-    function getUsedRequests() { return parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10); }
-    function updateReqUI() {
-      const used = getUsedRequests();
-      reqCounter.textContent = `Запросов: ${used} / ${MAX_REQUESTS}`;
-      if (used >= MAX_REQUESTS) {
-        userInput.disabled = true;
-        sendBtn.disabled = true;
-        userInput.placeholder = 'Лимит 100 запросов исчерпан';
-      }
-    }
-
-    userInput.addEventListener('input', () => {
-      if (userInput.value.length > MAX_CHARS) userInput.value = userInput.value.slice(0, MAX_CHARS);
-      const len = userInput.value.length;
-      charCounter.textContent = `${len} / ${MAX_CHARS}`;
-      charCounter.style.color = len >= MAX_CHARS ? '#ef4444' : '#6b7280';
-    });
-
-    function appendMessage(text, type, isHtml = false) {
-      const div = document.createElement('div');
-      div.className = `msg ${type}`;
-      if (isHtml) div.innerHTML = text;
-      else div.textContent = text;
-      chatBox.appendChild(div);
-      chatBox.scrollTop = chatBox.scrollHeight;
-      return div;
-    }
-
-    async function sendChatRequest(cfg, messages) {
-      const response = await fetch(cfg.apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
-        body: JSON.stringify({ model: cfg.model, messages: messages })
-      });
-      const text = await response.text();
-      let json;
-      try { json = JSON.parse(text); } catch (e) { throw new Error(`Сервер вернул не JSON (${response.status})`); }
-      if (!response.ok) throw new Error(json.error?.message || `Ошибка API: ${response.status}`);
-      const firstChoice = Array.isArray(json.choices) ? json.choices.at(0) : null;
-      const content = firstChoice?.message?.content || firstChoice?.text;
-      if (content) return content;
-      throw new Error('Пустой ответ');
-    }
-
-    chatForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const text = userInput.value.trim().slice(0, MAX_CHARS);
-      if (!text || getUsedRequests() >= MAX_REQUESTS) return;
-
-      const session = getActiveSession();
-      if (session.messages.length === 0) {
-        session.title = text.slice(0, 26) + (text.length > 26 ? '...' : '');
-      }
-
-      appendMessage(text, 'user');
-      userInput.value = '';
-      charCounter.textContent = `0 / ${MAX_CHARS}`;
-      userInput.disabled = true;
-      sendBtn.disabled = true;
-
-      const typingMsg = appendMessage('<div class="typing-dots"><span></span><span></span><span></span></div>', 'ai', true);
-
-      try {
-        const cfg = await loadConfig();
-        session.messages.push({ role: 'user', content: text });
-        const apiMessages = [{ role: 'system', content: cfg.systemPrompt }, ...session.messages];
-        const reply = await sendChatRequest(cfg, apiMessages);
-
-        renderFormattedMessage(typingMsg, reply);
-        chatBox.scrollTop = chatBox.scrollHeight;
-        session.messages.push({ role: 'assistant', content: reply });
-        saveSessions();
-
-        localStorage.setItem(STORAGE_KEY, String(getUsedRequests() + 1));
-        updateReqUI();
-      } catch (err) {
-        typingMsg.remove();
-        if (session.messages.at(-1)?.role === 'user') session.messages.pop();
-        appendMessage('Ошибка: ' + err.message, 'error');
-      } finally {
-        if (getUsedRequests() < MAX_REQUESTS) {
-          userInput.disabled = false;
-          sendBtn.disabled = false;
-          userInput.focus();
-        }
-      }
-    });
-
-    loadSessions();
-    renderChatList();
-    renderActiveChat();
-    updateReqUI();
-  </script>
 </body>
 </html>
-
