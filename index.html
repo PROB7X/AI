@@ -27,8 +27,10 @@
     #chat-form { display: flex; gap: 8px; }
     #user-input { flex: 1; background: #1e222b; border: 1px solid #2f3542; border-radius: 10px; padding: 12px 14px; color: #ffffff; font-size: 15px; outline: none; }
     #user-input:focus { border-color: #4ade80; }
-    .send-btn { background: #22c55e; color: #052e16; font-weight: 600; border: none; border-radius: 10px; padding: 0 18px; font-size: 15px; cursor: pointer; }
+    .send-btn { background: #22c55e; color: #052e16; border: none; border-radius: 10px; width: 46px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: opacity 0.2s, transform 0.1s; }
+    .send-btn:active { transform: scale(0.95); }
     .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .send-btn svg { width: 20px; height: 20px; display: block; }
   </style>
 </head>
 <body>
@@ -55,7 +57,12 @@
     <div class="char-counter" id="char-counter">0 / 300</div>
     <form id="chat-form">
       <input type="text" id="user-input" maxlength="300" placeholder="Напишите сообщение (макс. 300)..." autocomplete="off" required />
-      <button type="submit" class="send-btn" id="send-btn">Отправить</button>
+      <button type="submit" class="send-btn" id="send-btn" aria-label="Отправить">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
     </form>
   </div>
 
@@ -169,55 +176,34 @@
     }
 
     async function sendChatRequest(cfg, messages) {
-      const target = cfg.apiUrl;
-      const endpoints = [
-        target,
-        'https://corsproxy.org?' + encodeURIComponent(target),
-        'https://cors.sh' + target,
-        'https://herokuapp.com' + target,
-        'https://codetabs.com' + encodeURIComponent(target)
-      ];
-
-      const payload = JSON.stringify({
-        model: cfg.model,
-        messages: messages
+      const response = await fetch(cfg.apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + cfg.apiKey
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          messages: messages
+        })
       });
 
-      let lastError = null;
-
-      for (const url of endpoints) {
-        try {
-          const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + cfg.apiKey,
-              'x-requested-with': 'XMLHttpRequest'
-            },
-            body: payload
-          });
-
-          const text = await response.text();
-          let json;
-          try {
-            json = JSON.parse(text);
-          } catch (e) {
-            throw new Error(`Статус ${response.status}`);
-          }
-
-          if (!response.ok) {
-            throw new Error(json.error?.message || `Ошибка API: ${response.status}`);
-          }
-
-          if (json.choices && json.choices && json.choices.message && json.choices.message.content) {
-            return json.choices.message.content;
-          }
-          throw new Error('Пустой ответ');
-        } catch (err) {
-          lastError = err;
-        }
+      const text = await response.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (e) {
+        throw new Error(`Сервер вернул не JSON (статус ${response.status})`);
       }
-      throw lastError || new Error('Failed to fetch');
+
+      if (!response.ok) {
+        throw new Error(json.error?.message || `Ошибка API: ${response.status}`);
+      }
+
+      if (json.choices && json.choices && json.choices.message && json.choices.message.content) {
+        return json.choices.message.content;
+      }
+      throw new Error('Пустой ответ от модели');
     }
 
     chatForm.addEventListener('submit', async (e) => {
